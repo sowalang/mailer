@@ -1,0 +1,128 @@
+fn connect(from: Address, tls_first: Bool, mail: Tcp) -> Ready | Refused | TcpError
+  while not try mail.open()
+    if asked("NOOP", 2, mail) is Reply
+      return Connected
+    // Serwer rozłączył się po poprzednim liście. Nowego jeszcze nie widział, więc można połączyć się od nowa.
+  if tls_first
+    try mail.start_tls()
+  // Serwer odzywa się pierwszy.
+  try asked("", 2, mail)
+  hello = "EHLO " + at(split(from, "@"), 1)
+  var skills = (try asked(hello, 2, mail)).text
+  if mail.needs_tls() && not tls_first
+    // Do tej chwili ktoś po drodze mógł zmienić wszystko, więc po szyfrowaniu rozmowa zaczyna się od nowa.
+    try asked("STARTTLS", 2, mail)
+    try mail.start_tls()
+    skills = (try asked(hello, 2, mail)).text
+  try log_in(try mail.login(), " " + upper(skills) + " ", mail)
+  if contains(" " + upper(skills) + " ", " SIZE ")
+    mail.remember("size", to_bytes("yes"))
+  // Koniec pierwszej rozmowy. Na przyjęcie dużego listu wolno odtąd czekać dłużej niż 10 s.
+  mail.done()
+  return Connected
+
+fn log_in(login: String, skills: String, mail: Tcp) -> Ready | Refused | TcpError
+  if login == ""
+    return Connected
+  name = at(split(login, ":"), 0)
+  password = drop_prefix(login, name + ":")
+  if contains(skills, " PLAIN ")
+    try asked("AUTH PLAIN " + base64(bytes([0]) + to_bytes(name) + bytes([0]) + to_bytes(password)), 2, mail)
+    return Connected
+  if contains(skills, " LOGIN ")
+    try asked("AUTH LOGIN", 3, mail)
+    try asked(base64(to_bytes(name)), 3, mail)
+    try asked(base64(to_bytes(password)), 2, mail)
+    return Connected
+  mail.close()
+  return Refused(code: 504, message: "serwer nie zna logowania hasłem (AUTH PLAIN ani LOGIN)")
+
+fn deliver(letter: Bytes, from: Address, to: List<Address>, mail: Tcp) -> Delivery | Refused | TcpError
+  var size = ""
+  if len(mail.recall("size")) > 0
+    // Za duży list serwer odrzuca od razu, a nie po wysłaniu całego.
+    size = " SIZE=" + to_string(len(letter))
+  try asked("MAIL FROM:<" + from + ">" + size, 2, mail)
+  for address in to
+    try added(address, mail)
+  try asked("DATA", 3, mail)
+  // Żaden wiersz listu nie zaczyna się od kropki: treść i pliki są w base64. Kropek nie trzeba więc podwajać.
+  last = try answer(letter + to_bytes("." + line_end()), 2, mail)
+  if last.more
+    // List jest przyjęty, a serwer się żegna.
+    mail.close()
+  else
+    mail.done()
+  return Accepted
+
+// Odmowa mówi, o który adres chodzi.
+fn added(address: Address, mail: Tcp) -> Reply | Refused | TcpError
+  match asked("RCPT TO:<" + address + ">", 2, mail)
+    Refused r  => return r with message: address + ": " + r.message
+    TcpError e => return e
+    Reply r    => return r
+
+// Wysyła jeden wiersz. Pusty znaczy: tylko czekaj na odpowiedź.
+fn asked(line: String, good: Int, mail: Tcp) -> Reply | Refused | TcpError
+  var sent = bytes([])
+  if line != ""
+    sent = to_bytes(line + line_end())
+  found = try answer(sent, good, mail)
+  // Dopisek mógł podrzucić ktoś po drodze, np. tuż przed szyfrowaniem.
+  if found.more
+    return strange(mail)
+  return found
+
+// `good` to pierwsza cyfra kodu, którą serwer się zgadza. Po odmowie połączenie się zamyka, żeby następny list
+// zaczął od początku.
+fn answer(sent: Bytes, good: Int, mail: Tcp) -> Reply | Refused | TcpError
+  var data = try mail.ask(sent)
+  while true
+    match read_reply(data)
+      Reply r =>
+        if r.code >= good * 100 && r.code < good * 100 + 100
+          return r
+        mail.close()
+        return Refused(code: r.code, message: r.text)
+      Strange    => return strange(mail)
+      Unfinished => data = data + try mail.more()
+
+fn strange(mail: Tcp) -> Refused
+  mail.close()
+  return Refused(code: 502, message: "odpowiedź serwera nie jest zgodna z SMTP")
+
+fn read_reply(data: Bytes) -> Reply | ReadError
+  if len(data) > 65536
+    return Strange
+  // Po ostatnim końcu wiersza stoi jeszcze pusty tekst albo początek następnego wiersza.
+  lines = split(remove(readable(data), char(13)), "\n")
+  last = len(lines) - 2
+  var code = ""
+  var text = []
+  var i = 0
+  while i <= last
+    line = at(lines, i)
+    if not matches(line, "^[2-5][0-9][0-9]([ -].*)?$") || not starts_with(line, code)
+      return Strange
+    code = to_text(slice(to_bytes(line), 0, 3)) as String or ""
+    rest = drop_prefix(line, code)
+    text = text + [trim(drop_prefix(rest, "-"))]
+    if not starts_with(rest, "-")
+      return Reply(code: parse_int(code) as Int or 0, text: trim(join(text, " ")), more: i < last || at(lines, last + 1) != "")
+    i = i + 1
+  return Unfinished
+
+// Serwer może pisać w innym kodowaniu niż UTF-8. Obce znaki to wtedy „?”.
+fn readable(data: Bytes) -> String
+  text = to_text(data)
+  if text is String
+    return text
+  var out = ""
+  var i = 0
+  while i < len(data)
+    if at(data, i) < 128
+      out = out + char(at(data, i))
+    else
+      out = out + "?"
+    i = i + 1
+  return out

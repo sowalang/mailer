@@ -1,0 +1,29 @@
+fn read_reply(data: Bytes) -> Reply | ReadError
+  example read_reply(bytes([])) == Unfinished
+  example read_reply(to_bytes("25")) == Unfinished
+  example read_reply(to_bytes("250 ok")) == Unfinished
+  example read_reply(to_bytes("250 ok\r\n")) == Reply(code: 250, text: "ok", more: false)
+  example read_reply(to_bytes("250\r\n")) == Reply(code: 250, text: "", more: false)
+  example read_reply(to_bytes("550-5.1.1 nie ma\r\n550 takiej skrzynki\r\n")) == Reply(code: 550, text: "5.1.1 nie ma takiej skrzynki", more: false)
+  // Nagłówek „250-” z innym kodem w następnym wierszu, serwer WWW i tekst bez końca.
+  example read_reply(to_bytes("250-ok\r\n550 nie\r\n")) == Strange
+  example read_reply(to_bytes("HTTP/1.1 400 Bad Request\r\n")) == Strange
+  example read_reply(to_bytes("199 ok\r\n")) == Strange
+  example read_reply(to_bytes("2500 ok\r\n")) == Strange
+  example read_reply(to_bytes("220 gotowe\r\n250")) == Reply(code: 220, text: "gotowe", more: true)
+  example read_reply(to_bytes(many("a", 65536))) == Unfinished
+  example read_reply(to_bytes(many("a", 65537))) == Strange
+  // Serwer pisze w ISO-8859-2.
+  example read_reply(to_bytes("550 b") + bytes([179, 177]) + to_bytes("d\r\n")) == Reply(code: 550, text: "b??d", more: false)
+
+test Hasło idzie w postaci, której wymaga AUTH PLAIN
+  send(message("ala@example.com", "A", html""), strict_mail) == Accepted
+
+test Serwer bez logowania hasłem
+  send(message("ala@example.com", "A", html""), guest_mail) == Refused(code: 504, message: "serwer nie zna logowania hasłem (AUTH PLAIN ani LOGIN)")
+
+test Liczy się pierwsza cyfra kodu
+  send(message("ala@example.com", "A", html""), odd_mail) == Refused(code: 300, message: "ala@example.com: dziwne")
+
+test Serwer, który nie mówi SMTP
+  send(message("ala@example.com", "A", html""), web_mail) == Refused(code: 502, message: "odpowiedź serwera nie jest zgodna z SMTP")

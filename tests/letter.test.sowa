@@ -1,0 +1,67 @@
+fn header_text(text: String) -> String
+  example header_text("") == "=?UTF-8?B??="
+  example header_text("a\nBcc: b@c.pl") == header_text("a Bcc: b@c.pl")
+  example header_text("a" + char(13) + "b") == header_text("a b")
+  // 45 bajtów mieści się w jednym kawałku, a litera z dwóch bajtów przechodzi w całości do następnego.
+  example len(split(header_text(many("a", 45)), "\n")) == 1
+  example len(split(header_text(many("a", 46)), "\n")) == 2
+  example header_text(many("a", 44) + "ą") == header_text(many("a", 44)) + line_end() + " " + header_text("ą")
+  property not contains(split(header_text(text), "\n").map(line => len(line) <= 77), false)
+
+fn file_name(name: String) -> String
+  example file_name("") == "file"
+  example file_name("  ") == "file"
+  example file_name("a\"b\\c.pdf") == "a_b_c.pdf"
+  example file_name("a\nb.pdf") == "a_b.pdf"
+  example file_name("żółw 🦉.pdf") == "żółw 🦉.pdf"
+  // U+202E odwraca kierunek pisma: bez zamiany widać „fakturaexe.pdf”.
+  example file_name("faktura" + char(8238) + "fdp.exe") == "faktura_fdp.exe"
+  example file_name("a" + char(8294) + "b" + char(8207) + "c" + char(133) + "d") == "a_b_c_d"
+  // Pierwszy i ostatni znak z każdego zakresu znika, a ich sąsiedzi zostają.
+  example file_name(joined([1, 31, 127, 128, 159, 8206, 8207, 8232, 8238, 8294, 8297])) == "___________"
+  example
+    kept = joined([33, 126, 161, 192, 937, 8205, 8208, 8231, 8239, 8293, 8298, 8364, 12354])
+    file_name("a" + kept + "b") == "a" + kept + "b"
+  example file_name(many("a", 200)) == many("a", 200)
+  example file_name(many("a", 201)) == many("a", 200)
+  // Rozszerzenie ma najwyżej 20 bajtów razem z kropką.
+  example file_name(many("a", 300) + "." + many("b", 19)) == many("a", 180) + "." + many("b", 19)
+  example file_name(many("a", 300) + "." + many("b", 20)) == many("a", 200)
+  example file_name(many("a", 300) + ".pdf") == many("a", 196) + ".pdf"
+  example file_name(many("ą", 150) + ".pdf") == many("ą", 98) + ".pdf"
+  example file_name("a." + many("b", 300)) == "a." + many("b", 198)
+  property len(to_bytes(file_name(name))) <= 200
+
+fn content_type(name: String) -> String
+  example content_type("pdf") == "application/octet-stream"
+  example content_type("faktura.pdf.exe") == "application/octet-stream"
+  example content_type("dane.csv") == "text/csv; charset=utf-8"
+  example content_type("umowa.docx") == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+// Tekst ze znaków o podanych kodach.
+fn joined(codes: List<Int>) -> String
+  return join(codes.map(c => char(c)), "")
+
+// Cały list jako tekst, z końcami wierszy LF.
+fn written(message: Message) -> String
+  return remove(to_text(letter(message, "biuro@firma.pl", "abc")) as String or "", char(13))
+
+test Zwykły list
+  base = message("ala@example.com", "Ala ą", html"<p>Ala</p>")
+  written(base) == "From: <biuro@firma.pl>\nTo: <ala@example.com>\nSubject: =?UTF-8?B?QWxhIMSF?=\nMessage-ID: <abc@firma.pl>\nMIME-Version: 1.0\nContent-Type: text/html; charset=utf-8\nContent-Transfer-Encoding: base64\n\nPHA+QWxhPC9wPg==\n"
+
+test Nagłówki dla kilku odbiorców
+  base = message("ala@example.com", "A", html"<p>Ala</p>") with copy: ["ola@example.com", "ela@example.com"], hidden_copy: ["szef@example.com"]
+  text = written(base with reply_to: "odp@firma.pl", from_name: "Ala ą")
+  starts_with(text, "From: =?UTF-8?B?QWxhIMSF?=\n <biuro@firma.pl>\nTo: <ala@example.com>\nCc: <ola@example.com>,\n <ela@example.com>\nReply-To: <odp@firma.pl>\nSubject: ")
+  not contains(text, "szef")
+  contains(written(base with copy: ["ola@example.com"]), "\nCc: <ola@example.com>\n")
+  contains(written(base with to: []), "To: undisclosed-recipients:;\n")
+
+test Załączniki
+  base = message("ala@example.com", "A", html"<p>Ala</p>")
+  text = written(base with attachments: [File(name: "faktura 1.pdf", content: to_bytes("%PDF")), File(name: "żółw 100%.csv", content: bytes([]))])
+  contains(text, "Content-Type: multipart/mixed; boundary=\"=_sowa\"\n\n--=_sowa\nContent-Type: text/html; charset=utf-8\n")
+  contains(text, "--=_sowa\nContent-Type: application/pdf\nContent-Disposition: attachment;\n filename=\"faktura 1.pdf\"\nContent-Transfer-Encoding: base64\n\nJVBERg==\n")
+  contains(text, "\n filename*=UTF-8''%C5%BC%C3%B3%C5%82w%20100%25.csv\n")
+  matches(text, "base64\n\n--=_sowa--\n$")

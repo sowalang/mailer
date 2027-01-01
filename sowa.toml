@@ -1,2 +1,11 @@
+# Biblioteka: projekt bez main. Publiczne jest to, co stoi w src/mailer.sowa.
 [project]
 name = "mailer"
+
+# Atrapy serwera dla przykładów i testów biblioteki. Aplikacja ma własne zasoby.
+[resources.test]
+mail = { type = "Tcp", url = "smtp://localhost:25?from=biuro@firma.pl", fake = "test_server" }
+strict_mail = { type = "Tcp", url = "smtp://localhost:25?from=biuro@firma.pl", fake = "strict_server" }
+guest_mail = { type = "Tcp", url = "smtp://localhost:25?from=biuro@firma.pl", fake = "guest_server" }
+odd_mail = { type = "Tcp", url = "smtp://localhost:25?from=biuro@firma.pl", fake = "odd_server" }
+web_mail = { type = "Tcp", url = "smtp://localhost:25?from=biuro@firma.pl", fake = "web_server" }

@@ -1,0 +1,37 @@
+// Atrapa serwera dla przykładów i testów samej biblioteki.
+fn test_server(sent: Bytes) -> Bytes
+  return fake(sent, ["nieznany@example.com"])
+
+// Wpuszcza tylko test:test, zapisane tak: bajt 0, użytkownik, bajt 0, hasło.
+fn strict_server(sent: Bytes) -> Bytes
+  if starts_with(to_text(sent) as String or "", "AUTH ") && sent != to_bytes("AUTH PLAIN AHRlc3QAdGVzdA==" + line_end())
+    return to_bytes("535 złe hasło\n")
+  return fake(sent, [])
+
+// Nie ogłasza żadnego logowania.
+fn guest_server(sent: Bytes) -> Bytes
+  _ = sent
+  return to_bytes("250 witam\n")
+
+// Zgadza się na nadawcę nietypowym kodem 200, a na odbiorcę odpowiada 300.
+fn odd_server(sent: Bytes) -> Bytes
+  text = to_text(sent) as String or ""
+  if starts_with(text, "MAIL ")
+    return to_bytes("200 dobrze\n")
+  if starts_with(text, "RCPT ")
+    return to_bytes("300 dziwne\n")
+  return fake(sent, [])
+
+// Serwer WWW pod adresem poczty.
+fn web_server(sent: Bytes) -> Bytes
+  _ = sent
+  return to_bytes("HTTP/1.1 400 Bad Request\n\n")
+
+// Ten sam tekst wiele razy.
+fn many(text: String, count: Int) -> String
+  var out = ""
+  var i = 0
+  while i < count
+    out = out + text
+    i = i + 1
+  return out

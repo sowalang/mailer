@@ -1,0 +1,18 @@
+fn send(message: Message, mail: Tcp) -> Delivery | Refused | TcpError
+  example send(message("ala@example.com", "A", html"") with to: [], mail) == Refused(code: 554, message: "wiadomość nie ma odbiorcy")
+  example send(message("ala@example.com", "A", html"") with to: [], hidden_copy: ["ola@example.com"], mail) == Accepted
+  // Jeden zły odbiorca wystarczy, żeby list nie wyszedł do nikogo.
+  example send(message("ala@example.com", "A", html"") with hidden_copy: ["nieznany@example.com"], mail) == Refused(code: 550, message: "nieznany@example.com: nie ma takiej skrzynki")
+
+test Po odmowie następny list wychodzi
+  send(message("nieznany@example.com", "A", html""), mail) is Refused
+  send(message("ala@example.com", "A", html""), mail) == Accepted
+  send(message("ola@example.com", "A", html""), mail) == Accepted
+
+test Adres nie przyjmie drugiego polecenia ani nagłówka
+  not ("ala@example.com\nDATA" is Address)
+  not ("ala@example.com\n" is Address)
+  not ("ala@example.com>" is Address)
+  not ("Ala <ala@example.com>" is Address)
+  not ("ala@localhost" is Address)
+  "ala.nowak+faktury@poczta.example.com" is Address
