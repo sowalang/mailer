@@ -1,0 +1,9 @@
+desc Base64, czyli dowolne dane zapisane zwykłymi znakami.
+
+fn base64(data: Bytes) -> String
+  desc Całość w jednym wierszu.
+  example base64(to_bytes("Sowa")) == "U293YQ=="
+
+fn base64_lines(data: Bytes) -> Bytes
+  desc Wiersze po 76 znaków, każdy zakończony CR LF. Tak idą strona i pliki.
+  example base64_lines(to_bytes("Sowa")) == to_bytes("U293YQ==") + bytes([13, 10])

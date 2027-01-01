@@ -1,0 +1,27 @@
+fn message(to: Address, subject: String, body: Html) -> Message
+  return Message(to: [to], copy: [], hidden_copy: [], reply_to: NoValue, from_name: "", subject: subject, body: body, attachments: [])
+
+fn send(message: Message, mail: Tcp) -> Delivery | Refused | TcpError
+  set = try settings(mail.url())
+  to = distinct(message.to + message.copy + message.hidden_copy)
+  if len(to) == 0
+    return Refused(code: 554, message: "wiadomość nie ma odbiorcy")
+  try connect(set.from, set.tls_first, mail)
+  return deliver(letter(message, set.from, to_hex(mail.nonce())), set.from, to, mail)
+
+fn fake(sent: Bytes, unknown: List<Address>) -> Bytes
+  return to_bytes(fake_answer(to_text(sent) as String or "", unknown) + line_end())
+
+fn fake_answer(text: String, unknown: List<Address>) -> String
+  if text == ""
+    return "220 atrapa"
+  if starts_with(text, "EHLO ")
+    return "250-atrapa" + line_end() + "250 AUTH PLAIN LOGIN"
+  if starts_with(text, "AUTH ")
+    return "235 zalogowano"
+  if text == "DATA" + line_end()
+    return "354 dalej"
+  if starts_with(text, "RCPT TO:")
+    if contains(unknown, remove(remove(drop_prefix(text, "RCPT TO:<"), line_end()), ">"))
+      return "550 nie ma takiej skrzynki"
+  return "250 ok"

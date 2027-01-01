@@ -1,0 +1,36 @@
+desc E-maile z załącznikami przez serwer SMTP. Łączy się tylko tam, dokąd prowadzi zasób `Tcp` aplikacji, a nadawcą jest adres z `sowa.toml`.
+
+type Address = String(matches(value, "^[A-Za-z0-9.!#$%&'*+/=?^_`\{|\}~-]{1,64}@([A-Za-z0-9-]{1,63}\\.)+[A-Za-z0-9-]{2,63}$"))
+  desc Sam adres, bez imienia i bez `<>`.
+
+type Message
+  desc Wiadomość. Zwykłą robi {message}, a pozostałe pola ustawia `with`. `hidden_copy` to odbiorcy, których inni nie widzą. `from_name` stoi przed adresem nadawcy, a pusty znaczy sam adres.
+  to: List<Address>
+  copy: List<Address>
+  hidden_copy: List<Address>
+  reply_to: Address | NoValue
+  from_name: String
+  subject: String
+  body: Html
+  attachments: List<File>
+
+type Delivery = Accepted
+
+type Refused
+  desc Wiadomość nie wyszła do nikogo. `code` to kod SMTP: przy 400–499 warto spróbować później, a przy 500–599 powtórka nic nie da. `message` tłumaczy powód.
+  code: Int
+  message: String
+
+fn message(to: Address, subject: String, body: Html) -> Message
+  desc Wiadomość do jednej osoby, bez załączników.
+  example (message("ala@example.com", "Faktura", html"<p>Dzień dobry</p>") with copy: ["biuro@webid.pl"]).to == ["ala@example.com"]
+
+fn send(message: Message, mail: Tcp) -> Delivery | Refused | TcpError
+  desc
+    Oddaje wiadomość serwerowi: dla wszystkich odbiorców albo dla nikogo.
+    `Accepted` znaczy, że serwer ją przyjął i dostarczy później. Po `TcpError` nie wiadomo, czy ją przyjął.
+  example send(message("ala@example.com", "Faktura", html"<p>W załączniku.</p>") with attachments: [File(name: "faktura.pdf", content: to_bytes("%PDF"))], mail) == Accepted
+  example send(message("nieznany@example.com", "Faktura", html"<p>Dzień dobry</p>"), mail) == Refused(code: 550, message: "nieznany@example.com: nie ma takiej skrzynki")
+
+fn fake(sent: Bytes, unknown: List<Address>) -> Bytes
+  desc Odpowiada zamiast serwera w `sowa test`. Przyjmuje wszystko poza wiadomościami do adresów z `unknown`.

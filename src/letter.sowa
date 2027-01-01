@@ -1,0 +1,21 @@
+desc Treść listu: nagłówki, strona i załączniki (MIME).
+
+fn letter(message: Message, from: Address, id: String) -> Bytes
+  desc Cały list. Nie ma w nim `hidden_copy`, a `id` to losowy tekst do `Message-ID`.
+
+fn header_text(text: String) -> String
+  desc Tekst od użytkownika w nagłówku. Jest zakodowany, więc nie doda następnego nagłówka. Znaki sterujące to spacje.
+  example header_text("Ala ą") == "=?UTF-8?B?QWxhIMSF?="
+
+fn file_name(name: String) -> String
+  desc Nazwa, którą zobaczy odbiorca. Nie ma w niej ukośników, znaków sterujących ani znaków, które ukrywają prawdziwe rozszerzenie.
+  example file_name("../faktura.pdf") == ".._faktura.pdf"
+
+fn content_type(name: String) -> String
+  desc Rodzaj pliku z końcówki nazwy.
+  example content_type("Faktura.PDF") == "application/pdf"
+  example content_type("strona.html") == "application/octet-stream"
+
+fn line_end() -> String
+  desc Koniec wiersza w SMTP: CR LF.
+  example to_bytes(line_end()) == bytes([13, 10])

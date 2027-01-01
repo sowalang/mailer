@@ -1,0 +1,139 @@
+fn line_end() -> String
+  return char(13) + "\n"
+
+fn letter(message: Message, from: Address, id: String) -> Bytes
+  var head = ["From: " + sender(message.from_name, from), "To: " + listed(message.to)]
+  if len(message.copy) > 0
+    head = head + ["Cc: " + listed(message.copy)]
+  match message.reply_to
+    Address a => head = head + ["Reply-To: <" + a + ">"]
+    NoValue   => head = head
+  head = head + [
+    "Subject: " + header_text(message.subject),
+    "Message-ID: <" + id + "@" + at(split(from, "@"), 1) + ">",
+    "MIME-Version: 1.0",
+  ]
+  page = part(["Content-Type: text/html; charset=utf-8"], to_bytes(to_string(message.body)))
+  if len(message.attachments) == 0
+    return to_bytes(join(head, line_end()) + line_end()) + page
+  // W base64 nie ma znaku „_”, więc granica nie wystąpi w żadnej części.
+  border = to_bytes("--=_sowa")
+  end = to_bytes(line_end())
+  var out = to_bytes(join(head + ["Content-Type: multipart/mixed; boundary=\"=_sowa\"", "", ""], line_end())) + border + end + page
+  for file in message.attachments
+    name = file_name(file.name)
+    out = out + border + end + part(["Content-Type: " + content_type(name), "Content-Disposition: attachment;" + line_end() + " " + name_field(name)], file.content)
+  return out + border + to_bytes("--" + line_end())
+
+fn part(head: List<String>, content: Bytes) -> Bytes
+  return to_bytes(join(head + ["Content-Transfer-Encoding: base64", "", ""], line_end())) + base64_lines(content)
+
+fn sender(name: String, from: Address) -> String
+  if trim(name) == ""
+    return "<" + from + ">"
+  return header_text(name) + line_end() + " <" + from + ">"
+
+fn listed(all: List<Address>) -> String
+  if len(all) == 0
+    return "undisclosed-recipients:;"
+  return join(all.map(a => "<" + a + ">"), "," + line_end() + " ")
+
+// Jeden zakodowany kawałek ma najwyżej 75 znaków, czyli 45 bajtów tekstu, i nie dzieli litery.
+fn header_text(text: String) -> String
+  var words = []
+  var word = bytes([])
+  for c in chars(text)
+    var letter = to_bytes(c)
+    if invisible(letter)
+      letter = to_bytes(" ")
+    if len(word) + len(letter) > 45
+      words = words + [word]
+      word = bytes([])
+    word = word + letter
+  return join((words + [word]).map(w => "=?UTF-8?B?" + base64(w) + "?="), line_end() + " ")
+
+// Znaki sterujące i znaki kierunku pisma. Te drugie ukrywają rozszerzenie: „faktura”, taki znak i „fdp.exe” wygląda
+// jak „fakturaexe.pdf”.
+fn invisible(letter: Bytes) -> Bool
+  first = at(letter, 0)
+  if first < 128
+    return first < 32 || first == 127
+  second = at(letter, 1)
+  if first == 194
+    return second < 160
+  if first != 226
+    return false
+  third = at(letter, 2)
+  if second == 128
+    return third == 142 || third == 143 || third >= 168 && third <= 174
+  return second == 129 && third >= 166 && third <= 169
+
+fn file_name(name: String) -> String
+  var out = ""
+  for c in chars(trim(name))
+    if contains("/\\\"", c) || invisible(to_bytes(c))
+      out = out + "_"
+    else
+      out = out + c
+  if out == ""
+    return "file"
+  return shortened(out)
+
+// Za długa nazwa traci koniec, ale nie rozszerzenie.
+fn shortened(name: String) -> String
+  if len(to_bytes(name)) <= 200
+    return name
+  var ending = ""
+  parts = split(name, ".")
+  if len(parts) > 1 && len(to_bytes(at(parts, len(parts) - 1))) < 20
+    ending = "." + at(parts, len(parts) - 1)
+  var room = 200 - len(to_bytes(ending))
+  var out = ""
+  for c in chars(name)
+    room = room - len(to_bytes(c))
+    if room < 0
+      return out + ending
+    out = out + c
+  return out
+
+// Zwykła nazwa stoi w cudzysłowie, a każda inna jako UTF-8 z %XX (RFC 2231).
+fn name_field(name: String) -> String
+  if matches(name, "^[ -$&-~]*$")
+    return "filename=\"" + name + "\""
+  var out = "filename*=UTF-8''"
+  for c in chars(name)
+    if matches(c, "^[A-Za-z0-9._~-]$")
+      out = out + c
+    else
+      codes = upper(to_hex(to_bytes(c)))
+      out = out + "%" + join(pairs(codes), "%")
+  return out
+
+fn pairs(text: String) -> List<String>
+  all = chars(text)
+  var out = []
+  var i = 0
+  while i < len(all)
+    out = out + [at(all, i) + at(all, i + 1)]
+    i = i + 2
+  return out
+
+fn content_type(name: String) -> String
+  parts = split(lower(name), ".")
+  if len(parts) < 2
+    return "application/octet-stream"
+  match at(parts, len(parts) - 1)
+    "pdf"  => return "application/pdf"
+    "png"  => return "image/png"
+    "jpg"  => return "image/jpeg"
+    "jpeg" => return "image/jpeg"
+    "gif"  => return "image/gif"
+    "webp" => return "image/webp"
+    "avif" => return "image/avif"
+    "txt"  => return "text/plain; charset=utf-8"
+    "csv"  => return "text/csv; charset=utf-8"
+    "json" => return "application/json"
+    "zip"  => return "application/zip"
+    "docx" => return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    "xlsx" => return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    _      => return "application/octet-stream"

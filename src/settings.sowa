@@ -1,0 +1,11 @@
+desc Ustawienia z adresu serwera w `sowa.toml`.
+
+type Settings
+  desc `tls_first`: serwer szyfruje od pierwszego bajtu, a nie dopiero po STARTTLS.
+  from: Address
+  tls_first: Bool
+
+fn settings(url: String) -> Settings | Refused
+  desc Czyta np. `smtp://smtp.webid.pl:587?from=biuro@webid.pl`. Port 465 i `smtps://` szyfrują od pierwszego bajtu. Każde inne ustawienie to błąd, żeby literówka nie przeszła po cichu.
+  example settings("smtp://smtp.webid.pl:587?from=biuro@webid.pl") == Settings(from: "biuro@webid.pl", tls_first: false)
+  example settings("smtps://smtp.webid.pl:465/?from=biuro@webid.pl") == Settings(from: "biuro@webid.pl", tls_first: true)
