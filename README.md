@@ -16,7 +16,7 @@ Potrzebna jest Sowa z wbudowanym typem `File`. Wersja 0.3.1 jeszcze go nie ma.
 
 ```toml
 [resources]
-mail = { type = "Tcp", url = "smtp://smtp.firma.pl:587?from=faktury@firma.pl", login_env = "SMTP_LOGIN", only = ["mailer"] }
+mail = { type = "Tcp", url = "smtp://smtp.webid.pl:587?from=faktury@webid.pl", login_env = "SMTP_LOGIN", only = ["mailer"] }
 ```
 
 `SMTP_LOGIN` to zmienna środowiskowa z tekstem `użytkownik:hasło`. Nadawcą jest zawsze adres z `from`, więc widać go w `sowa.toml`, a kod go nie zmieni.
@@ -56,7 +56,7 @@ Gdy serwer odmówi choć jednemu odbiorcy, wiadomość nie wychodzi do nikogo, a
 
 ```toml
 [resources.test]
-mail = { type = "Tcp", url = "smtp://localhost:25?from=faktury@firma.pl", fake = "test_mail" }
+mail = { type = "Tcp", url = "smtp://localhost:25?from=faktury@webid.pl", fake = "test_mail" }
 ```
 
 Stoi w `tests/`, bo to kod tylko do testów:

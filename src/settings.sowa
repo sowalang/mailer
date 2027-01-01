@@ -6,6 +6,6 @@ type Settings
   tls_first: Bool
 
 fn settings(url: String) -> Settings | Refused
-  desc Czyta np. `smtp://smtp.firma.pl:587?from=biuro@firma.pl`. Port 465 i `smtps://` szyfrują od pierwszego bajtu. Każde inne ustawienie to błąd, żeby literówka nie przeszła po cichu.
-  example settings("smtp://smtp.firma.pl:587?from=biuro@firma.pl") == Settings(from: "biuro@firma.pl", tls_first: false)
-  example settings("smtps://smtp.firma.pl:465/?from=biuro@firma.pl") == Settings(from: "biuro@firma.pl", tls_first: true)
+  desc Czyta np. `smtp://smtp.webid.pl:587?from=biuro@webid.pl`. Port 465 i `smtps://` szyfrują od pierwszego bajtu. Każde inne ustawienie to błąd, żeby literówka nie przeszła po cichu.
+  example settings("smtp://smtp.webid.pl:587?from=biuro@webid.pl") == Settings(from: "biuro@webid.pl", tls_first: false)
+  example settings("smtps://smtp.webid.pl:465/?from=biuro@webid.pl") == Settings(from: "biuro@webid.pl", tls_first: true)

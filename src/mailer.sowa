@@ -23,7 +23,7 @@ type Refused
 
 fn message(to: Address, subject: String, body: Html) -> Message
   desc Wiadomość do jednej osoby, bez załączników.
-  example (message("ala@example.com", "Faktura", html"<p>Dzień dobry</p>") with copy: ["biuro@firma.pl"]).to == ["ala@example.com"]
+  example (message("ala@example.com", "Faktura", html"<p>Dzień dobry</p>") with copy: ["biuro@webid.pl"]).to == ["ala@example.com"]
 
 fn send(message: Message, mail: Tcp) -> Delivery | Refused | TcpError
   desc

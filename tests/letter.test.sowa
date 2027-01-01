@@ -44,16 +44,16 @@ fn joined(codes: List<Int>) -> String
 
 // Cały list jako tekst, z końcami wierszy LF.
 fn written(message: Message) -> String
-  return remove(to_text(letter(message, "biuro@firma.pl", "abc")) as String or "", char(13))
+  return remove(to_text(letter(message, "biuro@webid.pl", "abc")) as String or "", char(13))
 
 test Zwykły list
   base = message("ala@example.com", "Ala ą", html"<p>Ala</p>")
-  written(base) == "From: <biuro@firma.pl>\nTo: <ala@example.com>\nSubject: =?UTF-8?B?QWxhIMSF?=\nMessage-ID: <abc@firma.pl>\nMIME-Version: 1.0\nContent-Type: text/html; charset=utf-8\nContent-Transfer-Encoding: base64\n\nPHA+QWxhPC9wPg==\n"
+  written(base) == "From: <biuro@webid.pl>\nTo: <ala@example.com>\nSubject: =?UTF-8?B?QWxhIMSF?=\nMessage-ID: <abc@webid.pl>\nMIME-Version: 1.0\nContent-Type: text/html; charset=utf-8\nContent-Transfer-Encoding: base64\n\nPHA+QWxhPC9wPg==\n"
 
 test Nagłówki dla kilku odbiorców
   base = message("ala@example.com", "A", html"<p>Ala</p>") with copy: ["ola@example.com", "ela@example.com"], hidden_copy: ["szef@example.com"]
-  text = written(base with reply_to: "odp@firma.pl", from_name: "Ala ą")
-  starts_with(text, "From: =?UTF-8?B?QWxhIMSF?=\n <biuro@firma.pl>\nTo: <ala@example.com>\nCc: <ola@example.com>,\n <ela@example.com>\nReply-To: <odp@firma.pl>\nSubject: ")
+  text = written(base with reply_to: "odp@webid.pl", from_name: "Ala ą")
+  starts_with(text, "From: =?UTF-8?B?QWxhIMSF?=\n <biuro@webid.pl>\nTo: <ala@example.com>\nCc: <ola@example.com>,\n <ela@example.com>\nReply-To: <odp@webid.pl>\nSubject: ")
   not contains(text, "szef")
   contains(written(base with copy: ["ola@example.com"]), "\nCc: <ola@example.com>\n")
   contains(written(base with to: []), "To: undisclosed-recipients:;\n")

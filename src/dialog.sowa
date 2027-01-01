@@ -18,6 +18,6 @@ fn deliver(letter: Bytes, from: Address, to: List<Address>, mail: Tcp) -> Delive
 
 fn read_reply(data: Bytes) -> Reply | ReadError
   desc Pierwsza odpowiedź serwera. `Unfinished`: trzeba czytać dalej. `Strange`: to nie jest odpowiedź SMTP.
-  example read_reply(to_bytes("250-smtp.firma.pl\n250 SIZE 1000\n")) == Reply(code: 250, text: "smtp.firma.pl SIZE 1000", more: false)
-  example read_reply(to_bytes("250-smtp.firma.pl\n")) == Unfinished
+  example read_reply(to_bytes("250-smtp.webid.pl\n250 SIZE 1000\n")) == Reply(code: 250, text: "smtp.webid.pl SIZE 1000", more: false)
+  example read_reply(to_bytes("250-smtp.webid.pl\n")) == Unfinished
   example read_reply(to_bytes("250 przyjęte\n421 koniec\n")) == Reply(code: 250, text: "przyjęte", more: true)

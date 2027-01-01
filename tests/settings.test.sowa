@@ -1,10 +1,10 @@
 fn settings(url: String) -> Settings | Refused
-  example settings("smtp://smtp.firma.pl:465?from=biuro@firma.pl") == Settings(from: "biuro@firma.pl", tls_first: true)
-  example settings("smtps://smtp.firma.pl:2465?from=biuro@firma.pl") == Settings(from: "biuro@firma.pl", tls_first: true)
-  example settings("smtp://localhost:25/?from=a+b@firma.pl") == Settings(from: "a+b@firma.pl", tls_first: false)
-  example settings("smtp://smtp.firma.pl:587") is Refused
-  example settings("smtp://smtp.firma.pl:587?from=biuro") is Refused
-  example settings("smtp://smtp.firma.pl:587?form=biuro@firma.pl") is Refused
-  example settings("smtp://smtp.firma.pl:587?from=biuro@firma.pl&tls=no") is Refused
-  example settings("smtp://jan@smtp.firma.pl:587?from=biuro@firma.pl") is Refused
-  example settings("https://smtp.firma.pl:587?from=biuro@firma.pl") is Refused
+  example settings("smtp://smtp.webid.pl:465?from=biuro@webid.pl") == Settings(from: "biuro@webid.pl", tls_first: true)
+  example settings("smtps://smtp.webid.pl:2465?from=biuro@webid.pl") == Settings(from: "biuro@webid.pl", tls_first: true)
+  example settings("smtp://localhost:25/?from=a+b@webid.pl") == Settings(from: "a+b@webid.pl", tls_first: false)
+  example settings("smtp://smtp.webid.pl:587") is Refused
+  example settings("smtp://smtp.webid.pl:587?from=biuro") is Refused
+  example settings("smtp://smtp.webid.pl:587?form=biuro@webid.pl") is Refused
+  example settings("smtp://smtp.webid.pl:587?from=biuro@webid.pl&tls=no") is Refused
+  example settings("smtp://jan@smtp.webid.pl:587?from=biuro@webid.pl") is Refused
+  example settings("https://smtp.webid.pl:587?from=biuro@webid.pl") is Refused

@@ -1,6 +1,6 @@
 fn settings(url: String) -> Settings | Refused
   if not matches(url, "^smtps?://[^/?@]+/?\\?from=[^&?]+$")
-    return wrong("adres serwera poczty ma mieć postać smtp://smtp.firma.pl:587?from=biuro@firma.pl")
+    return wrong("adres serwera poczty ma mieć postać smtp://smtp.webid.pl:587?from=biuro@webid.pl")
   from = at(split(url, "?from="), 1) as Address or return wrong("po from= w adresie serwera poczty ma stać sam adres e-mail nadawcy")
   return Settings(from: from, tls_first: starts_with(url, "smtps:") || matches(url, "^[^?]*:465/?\\?"))
 
